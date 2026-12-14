@@ -1,32 +1,43 @@
-# React + TypeScript + Vite
+# Talkio AI 문의·답변 게시판
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React, TypeScript, Vite와 Netlify Functions를 사용하는 팀용 게시판입니다. Git 저장소와 정적 배포본에는 문의 자료를 포함하지 않습니다.
 
-Currently, two official plugins are available:
+## 실행 및 검증
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Node.js 24와 npm을 사용합니다.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci
+npm test
+npm run lint
+npm run build
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+개발 서버는 메모리에서만 동작합니다. 새로고침하면 입력한 내용이 사라집니다. `npm run build:preview`로 단일 HTML 미리보기를 만들 수 있습니다. 미리보기에 내부 자료를 넣을 때만 셸의 `PREVIEW_JSON`에 저장소 밖의 JSON 경로를 지정합니다. 결과물은 `dist-preview/Talkio_Board.html`입니다. 이 파일에 자료가 그대로 포함되므로 공개 배포하거나 커밋하지 마세요.
+
+## 운영 이전
+
+1. 기존 Git 연동 프로젝트에서 작업합니다. 프로덕션 브랜치와 사이트 이름을 유지합니다. 새 브랜치로 코드를 검토하고 배포 미리보기를 확인합니다.
+2. Netlify 프로젝트에서 Identity를 활성화합니다. Registration preferences를 Invite only로 지정합니다. 승인된 직원만 초대합니다. 초대 링크를 열면 비밀번호를 설정할 수 있습니다. 메일이 아직 이전 운영 페이지로 연결되는 경우 새 페이지를 적용한 뒤 초대를 진행합니다.
+3. Identity의 직원별 Roles에 일반 직원은 `support`, 관리자는 `support-admin`을 지정합니다. 직원은 이메일 확인과 역할 부여 후 로그인합니다. 역할을 바꾼 뒤에는 다시 로그인합니다. 서버는 인증되지 않았거나 역할이 없는 요청을 거부합니다.
+4. 빌드 명령은 `npm run build`, 게시 폴더는 `dist`입니다. 함수 경로는 `netlify/functions/board.mts`입니다. 함수와 인증이 필요하므로 dist 폴더만 따로 올리지 마세요. 배포 미리보기에서는 임의의 테스트 자료로 일반 직원과 관리자의 권한, 검색 및 다른 계정에서의 변경 반영을 확인합니다.
+5. 운영 전환을 결정한 뒤에만 프로덕션 브랜치에 병합합니다. 기존 URL에서 관리자 계정으로 로그인하고 **데이터 관리 → 파일 가져오기**로 별도 보관한 JSON을 검토한 후 등록합니다. 같은 내용을 다시 불러오면 동일한 항목은 건너뜁니다.
+6. 기존에 사용하던 브라우저와 URL에서 **데이터 관리 → 기존 템플릿 가져오기**를 열면 `talkio:user-templates` 항목을 읽어 확인할 수 있습니다. 제출 전에는 서버로 전송하지 않습니다. 기존 로컬 데이터는 삭제하지 않습니다. 예전에 발송했던 문자와 메일 기록을 자동으로 조회하지 않습니다.
+
+## 사용 방법
+
+- 제목을 눌러 문의와 메일·문자 답변을 펼칩니다. 목록에서 기본 유형을 바로 복사하거나 필터로 유형을 지정합니다. 임시 수정은 원본에 저장하지 않습니다.
+- 제목, 질문, 답변, 분류와 키워드에서 검색합니다. 슬래시 키로 검색창에 포커스를 둡니다.
+- 팀원은 조회, 등록, 원본 수정이 가능합니다. 관리자는 추가로 삭제, 일괄 가져오기, JSON 내보내기 메뉴를 이용할 수 있습니다. 모든 직원에게 전체 글의 읽기 권한이 부여됩니다. 내보내기 메뉴 제한은 열람자가 내용을 따로 복사하는 것까지 차단하지 않습니다.
+- 즐겨찾기와 최근 복사한 글 50개는 개인별로 관리합니다. 복사 횟수는 팀 전체 기준입니다. 탭을 다시 열거나 90초마다 최신 목록을 확인합니다. 목록에서 수동 새로고침도 가능합니다.
+- TXT 한 건을 가져올 때는 UTF-8 파일을 사용하세요. 파일명에 ‘문자’가 있으면 문자 답변부터 채웁니다. 문의 내용을 추가하고 확인한 뒤 등록합니다.
+- 내보내기는 문의 및 답변 내용 보관용입니다. 가져오면 글 번호와 수정 시각을 새로 부여합니다. 즐겨찾기, 복사 통계 및 변경 이력은 포함하지 않습니다.
+
+## 저장 및 운영 범위
+
+- 인증은 Netlify Identity, 공유 저장은 Netlify Blobs입니다. 운영 저장소 이름은 `support-board-v1`이며 리전은 `ap-southeast-1`입니다. 배포 미리보기는 배포 ID별 저장소를 사용합니다. 리전을 변경하면 데이터 이전이 필요합니다. 첫 등록 전 사내 데이터 처리 기준을 확인하세요.
+- 고객 이름, 계정, 전화번호, 이메일, 인증정보를 삭제한 후 저장하세요. 일부 연락처 형식만 자동 검사하므로 직접 확인이 필요합니다. 비밀번호나 실제 자료를 소스, 환경 변수, 공개 정적 파일에 넣지 마세요.
+- 팀 하나를 위한 구조입니다. 전체 게시판은 2,000건 또는 직렬화한 데이터 3.9MB 중 먼저 도달하는 크기까지 저장합니다. 데이터가 늘어나면 페이지 단위로 조회하는 DB로 이전하세요.
+- 글 버전과 저장소 ETag 조건을 함께 확인합니다. 다른 사람이 같은 글을 먼저 고쳤다면 현재 편집 내용을 따로 복사해 두고 최신 글에서 다시 수정하세요.
+- 삭제한 글은 자동 복원되지 않습니다. 정기적으로 관리 메뉴에서 자료를 내려받아 접근이 제한된 곳에 보관하세요. 코드 배포를 되돌려도 저장소 내용은 되돌아가지 않습니다.
