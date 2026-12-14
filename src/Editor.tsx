@@ -5,7 +5,6 @@ import {
   Download,
   FileText,
   FolderInput,
-  History,
   Mail,
   MessageSquareText,
   ShieldCheck,
@@ -13,7 +12,6 @@ import {
 import {
   blank,
   categories,
-  legacyTemplates,
   limits,
   parseBackup,
   validate,
@@ -22,7 +20,7 @@ import {
   type Entry,
   type Snapshot,
 } from './model'
-import { demo, download, message } from './client'
+import { demo, team, download, message } from './client'
 import { Modal, Select } from './ui'
 type Common = { close: () => void; save: (action: Action) => Promise<void> }
 export function Editor({ initial, close, save }: { initial: Draft | Entry } & Common) {
@@ -70,7 +68,9 @@ export function Editor({ initial, close, save }: { initial: Draft | Entry } & Co
             <ShieldCheck />
             {demo
               ? '미리보기용입니다. 새로고침하면 변경 사항이 초기화됩니다.'
-              : '팀 전체에 공유됩니다. 이름, 연락처, 계정 정보는 지우고 저장해 주세요.'}
+              : team
+                ? '팀 전체에 공유됩니다. 이름, 연락처, 계정 정보는 지우고 저장해 주세요.'
+                : '이 브라우저에만 저장됩니다. 이름, 연락처, 계정 정보는 입력하지 마세요.'}
           </p>
           <div className="fields">
             <label>
@@ -170,10 +170,7 @@ export function Transfer({
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [busy, setBusy] = useState(false)
   function preview(rows: Draft[]) {
-    if (!rows.length)
-      throw Error(
-        '가져올 항목이 없습니다. 기존 템플릿은 예전에 사용한 브라우저와 주소에서만 읽을 수 있습니다.',
-      )
+    if (!rows.length) throw Error('가져올 항목이 없습니다.')
     setDrafts(rows)
     show('')
   }
@@ -204,7 +201,9 @@ export function Transfer({
               <ShieldCheck />
               {demo
                 ? '이 창에서만 변경 사항이 유지됩니다. 필요한 내용은 JSON 파일로 저장해 주세요.'
-                : '백업에는 모든 문의와 답변이 포함됩니다. 팀 내부에만 보관해 주세요.'}
+                : team
+                  ? '백업에는 모든 문의와 답변이 포함됩니다. 팀 내부에만 보관해 주세요.'
+                  : '이 브라우저의 문의와 답변을 가져오거나 백업합니다. 팀 게시판에는 반영되지 않습니다.'}
             </p>
             <input
               ref={ref}
@@ -242,22 +241,6 @@ export function Transfer({
               <FolderInput />
               <span>
                 파일 가져오기<small>TXT 답변 한 건 또는 게시판 JSON 파일</small>
-              </span>
-              <ChevronRight />
-            </button>
-            <button
-              className="transfer"
-              onClick={() => {
-                try {
-                  preview(legacyTemplates())
-                } catch (e) {
-                  show((e as Error).message)
-                }
-              }}
-            >
-              <History />
-              <span>
-                기존 템플릿 가져오기<small>이 브라우저에 저장된 이전 사용자 템플릿</small>
               </span>
               <ChevronRight />
             </button>

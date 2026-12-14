@@ -22,7 +22,7 @@ import {
   MessagesSquare,
 } from 'lucide-react'
 import { Auth } from './Auth'
-import { api, copyText, demo, message, signOut } from './client'
+import { api, copyText, demo, team, message, signOut } from './client'
 import {
   blank,
   categories,
@@ -102,6 +102,7 @@ function Board({
   const [offline, warn] = useState(false)
   const [delErr, setDelErr] = useState('')
   const search = useRef<HTMLInputElement>(null)
+  const activeReply = useRef<((kind: Entry['preferred']) => string) | null>(null)
   const timer = useRef<number>(0)
   const inFlight = useRef(0)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -165,7 +166,7 @@ function Board({
     return () => document.removeEventListener('keydown', key)
   }, [query])
   useEffect(() => {
-    if (demo) return
+    if (!team) return
     function refresh() {
       if (!document.hidden && !inFlight.current) void sync().catch(() => {})
     }
@@ -274,9 +275,14 @@ function Board({
               {dark ? <Sun /> : <Moon />}
             </button>
             <span className="divider" />
+            {!team && !demo && (
+              <a className="staff" href="?team">
+                직원 로그인
+              </a>
+            )}
             <button className="user" aria-label="내 계정" onClick={() => setProfile(true)}>
               <span className="avatar">AI</span>
-              <span>AI사업팀</span>
+              <span>{team || demo ? 'AI사업팀' : '이 기기'}</span>
               <ChevronDown />
             </button>
           </div>
@@ -298,6 +304,11 @@ function Board({
             </button>
           </div>
         </div>
+        {!team && !demo && (
+          <p className="local-info">
+            등록·수정한 내용은 이 브라우저에만 저장됩니다. 팀 공유는 직원 로그인 후 이용해 주세요.
+          </p>
+        )}
         {offline && (
           <div className="notice line">
             <AlertCircle />
@@ -474,7 +485,12 @@ function Board({
                           }
                           onClick={(e) => {
                             e.stopPropagation()
-                            void copy(r[channel], r)
+                            const outgoing =
+                              active && activeReply.current
+                                ? activeReply.current(channel)
+                                : r[channel]
+                            if (!outgoing.trim()) toast('복사할 내용을 입력해 주세요.', true)
+                            else void copy(outgoing, r)
                           }}
                         >
                           {done ? <Check /> : <Copy />}
@@ -491,6 +507,7 @@ function Board({
                       <tr>
                         <td colSpan={7} className="detailcell">
                           <Detail
+                            currentReply={activeReply}
                             key={r.id + r.rev}
                             row={{ ...r, preferred: channel }}
                             copy={copy}
@@ -607,7 +624,11 @@ function Board({
         <Modal title="문의 삭제" close={() => askDelete(null)} locked={busy}>
           <div className="formbody">
             <h3>{remove.title}</h3>
-            <p>이 문의와 답변을 삭제하면 팀 전체의 게시판에서 사라집니다. 삭제할까요?</p>
+            <p>
+              {team
+                ? '이 문의와 답변을 삭제하면 팀 전체의 게시판에서 사라집니다. 삭제할까요?'
+                : '이 브라우저의 목록에서 문의와 답변을 삭제할까요?'}
+            </p>
           </div>
           {delErr && <p role="alert">{delErr}</p>}
           <footer>
@@ -640,15 +661,22 @@ function Board({
             <p>
               {demo
                 ? '예시 데이터로 기능을 확인하는 화면입니다. 실제 팀 저장소에 연결되지 않으며 새로고침 시 변경 사항이 사라집니다.'
-                : data.admin
-                  ? '관리자 · 문의 등록, 수정, 삭제, 일괄 가져오기 및 내보내기'
-                  : '팀원 · 문의 등록 및 수정'}
+                : !team
+                  ? '기본 답변은 누구나 열람할 수 있습니다. 등록·수정 및 삭제는 현재 브라우저에만 적용되며, 직원용 팀 게시판과는 분리됩니다. 공용 PC에서는 개인 정보를 입력하지 마세요.'
+                  : data.admin
+                    ? '관리자 · 문의 등록, 수정, 삭제, 일괄 가져오기 및 내보내기'
+                    : '팀원 · 문의 등록 및 수정'}
             </p>
             <p className="muted">
               즐겨찾기와 최근 사용은 개인별로 관리합니다. 목록에서 복사를 누르면 기본 답변의 본문만
               복사합니다. 유형을 선택하면 해당 유형을 우선합니다.
             </p>
-            {!demo && (
+            {!team && !demo && (
+              <a className="staff" href="?team">
+                직원 로그인
+              </a>
+            )}
+            {team && (
               <button
                 className="btn"
                 onClick={() =>

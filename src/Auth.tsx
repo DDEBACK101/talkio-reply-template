@@ -8,7 +8,7 @@ import {
   requestPasswordRecovery,
 } from '@netlify/identity'
 import { LogIn, ShieldCheck } from 'lucide-react'
-import { api, demo, message, signOut } from './client'
+import { api, team, message, signOut } from './client'
 import { Problem, type Snapshot } from './model'
 import { Logo } from './ui'
 
@@ -22,7 +22,10 @@ export function Auth({ ready, expired }: { ready: (s: Snapshot) => void; expired
   const [busy, setBusy] = useState(false)
   const connect = useCallback(async () => {
     try {
-      ready(await api())
+      const state = await api()
+      if (team && !new URLSearchParams(location.search).has('team'))
+        history.replaceState(null, '', '?team')
+      ready(state)
     } catch (e) {
       setMsg(message(e))
       setMode(
@@ -37,7 +40,7 @@ export function Auth({ ready, expired }: { ready: (s: Snapshot) => void; expired
   useEffect(() => {
     let live = true
     async function init() {
-      if (demo) {
+      if (!team) {
         await connect()
         return
       }
@@ -179,6 +182,11 @@ export function Auth({ ready, expired }: { ready: (s: Snapshot) => void; expired
               </form>
             )}
             {msg && <p role="alert">{msg}</p>}
+            {team && (
+              <a className="return" href="/">
+                기본 답변 게시판으로 돌아가기
+              </a>
+            )}
             <div className="muted line">
               <ShieldCheck />
               초대받은 지원팀 직원만 이용할 수 있습니다.

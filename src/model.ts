@@ -193,24 +193,3 @@ export function parseBackup(input: unknown): Draft[] {
     }
   })
 }
-export function legacyTemplates(): Draft[] {
-  const list: unknown = JSON.parse(localStorage.getItem('talkio:user-templates') || '[]')
-  if (!Array.isArray(list)) throw new Problem('이전 템플릿 형식을 인식하지 못했습니다.')
-  const clean = (s: string) =>
-    s
-      .replaceAll('{learnerName}', '학습자')
-      .replaceAll('{details}', '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim()
-  return list.map((item) =>
-    validate({
-      ...blank,
-      title: item.title,
-      category: categories.includes(item.category) ? item.category : '기타',
-      tags: item.category || '',
-      question: item.description || item.title,
-      mail: clean(item.body),
-      subject: clean(item.subject || ''),
-    }),
-  )
-}

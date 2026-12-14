@@ -14,7 +14,12 @@ function response(data: unknown, status = 200) {
     },
   })
 }
-export async function handle(req: Request, who: () => Promise<Actor | null>, init: () => Storage) {
+export async function handle(
+  req: Request,
+  who: () => Promise<Actor | null>,
+  init: () => Storage,
+  seed: () => State = empty,
+) {
   try {
     if (!['GET', 'POST'].includes(req.method)) throw new Problem('허용되지 않은 요청입니다.', 405)
     if (
@@ -41,7 +46,7 @@ export async function handle(req: Request, who: () => Promise<Actor | null>, ini
     }
     for (let attempt = 0; attempt < 4; attempt++) {
       const current = await store.read()
-      const state = current?.data ?? empty()
+      const state = current?.data ?? seed()
       let added
       if (req.method === 'POST') {
         added = change(state, user.id, admin, action)

@@ -145,3 +145,51 @@ test('real Blobs SDK reads and writes via the local Netlify storage emulator', a
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+import { initialBoard } from '../src/publicReplies.ts'
+test('the release has 18 public FAQs, 12 texts, and no template engine placeholders', () => {
+  const initial = initialBoard()
+  assert.equal(initial.rows.length, 18)
+  assert.equal(initial.rows.filter((r) => r.sms).length, 12)
+  assert.equal(new Set(initial.rows.map((r) => r.id)).size, 18)
+  for (const row of initial.rows) {
+    assert.equal(row.mail.length > 0, true)
+    assert.doesNotMatch(JSON.stringify(row), /\{learnerName\}|\{details\}/)
+  }
+})
+test('only fresh stores are populated with the approved seed and team edits stay separate', async () => {
+  let saved
+  const db = {
+    async read() {
+      return structuredClone(saved)
+    },
+    async save(data) {
+      saved = { data, etag: 'v1' }
+      return true
+    },
+  }
+  const call = (action) =>
+    handle(
+      new Request(
+        origin + '/board',
+        action
+          ? {
+              method: 'POST',
+              headers: { origin, 'content-type': 'application/json' },
+              body: JSON.stringify(action),
+            }
+          : {},
+      ),
+      async () => admin,
+      () => db,
+      initialBoard,
+    )
+  const first = (await (await call()).json()).rows[0]
+  const next = await call({ kind: 'delete', id: first.id, rev: first.rev })
+  assert.equal(next.status, 200)
+  assert.equal((await (await call()).json()).rows.length, 17)
+  assert.equal(initialBoard().rows.length, 18)
+  await call({ kind: 'create', draft: sample })
+  assert.ok((await (await call()).json()).rows.some((r) => r.title === sample.title))
+  assert.ok(!initialBoard().rows.some((r) => r.title === sample.title))
+})

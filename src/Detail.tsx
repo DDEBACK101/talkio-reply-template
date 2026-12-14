@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useImperativeHandle, useState, type Ref } from 'react'
 import { Copy, Mail, MessageSquareText, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import type { Entry } from './model'
 
 export function Detail({
   row,
+  currentReply,
   copy,
   edit,
   remove,
 }: {
   row: Entry
+  currentReply: Ref<(kind: Entry['preferred']) => string>
   copy: (text: string, record?: Entry) => void
   edit: () => void
   remove?: () => void
@@ -16,6 +18,7 @@ export function Detail({
   const [channel, set] = useState(row.preferred)
   const [temp, change] = useState<{ mail?: string; sms?: string }>({})
   const value = temp[channel] ?? row[channel]
+  useImperativeHandle(currentReply, () => (kind: Entry['preferred']) => temp[kind] ?? row[kind])
   const editing = temp[channel] !== undefined
   const tags = row.tags
     .split(/[,，]+/)
