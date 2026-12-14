@@ -1,195 +1,163 @@
-import { useCallback, useEffect, useState } from 'react'
-import {
-  acceptInvite,
-  getUser,
-  handleAuthCallback,
-  login,
-  updateUser,
-  requestPasswordRecovery,
-} from '@netlify/identity'
-import { LogIn, ShieldCheck } from 'lucide-react'
-import { api, team, message, signOut } from './client'
+import { useEffect, useState } from 'react'
+import { KeyRound, LogIn, ShieldCheck, LockKeyhole } from 'lucide-react'
+import { api, access, demo, message } from './client'
 import { Problem, type Snapshot } from './model'
 import { Logo } from './ui'
 
-type Mode = 'loading' | 'login' | 'invite' | 'recovery' | 'request' | 'denied' | 'offline'
-let callback: ReturnType<typeof handleAuthCallback> | undefined
-
+type Mode = 'loading' | 'login' | 'pending' | 'setup' | 'offline'
 export function Auth({ ready, expired }: { ready: (s: Snapshot) => void; expired: boolean }) {
-  const [mode, setMode] = useState<Mode>('loading')
-  const [token, setToken] = useState('')
-  const [msg, setMsg] = useState('')
-  const [busy, setBusy] = useState(false)
-  const connect = useCallback(async () => {
-    try {
-      const state = await api()
-      if (team && !new URLSearchParams(location.search).has('team'))
-        history.replaceState(null, '', '?team')
-      ready(state)
-    } catch (e) {
-      setMsg(message(e))
-      setMode(
-        e instanceof Problem && e.status === 403
-          ? 'denied'
-          : e instanceof Problem && e.status === 401
-            ? 'login'
-            : 'offline',
-      )
-    }
-  }, [ready])
+  const [mode, view] = useState<Mode>('loading')
+  const [msg, notify] = useState('')
+  const [busy, working] = useState(false)
+  const [selected, select] = useState(false)
   useEffect(() => {
     let live = true
-    async function init() {
-      if (!team) {
-        await connect()
-        return
-      }
-      if (expired) {
-        setMsg('세션이 만료되었거나 접근 권한이 변경되었습니다.')
-        setMode('login')
-        return
-      }
+    async function enter() {
       try {
-        const auth = await (callback ??= handleAuthCallback())
+        const data = await api()
+        if (live) ready(data)
+      } catch (e) {
         if (!live) return
-        if (auth?.type === 'invite' && auth.token) {
-          setToken(auth.token)
-          setMode('invite')
-          return
+        if (!demo && e instanceof Problem && e.status === 401) {
+          try {
+            const info = await access()
+            if (!live) return
+            view(
+              info.configured
+                ? 'login'
+                : info.canSetup && location.hash === '#setup'
+                  ? 'setup'
+                  : 'pending',
+            )
+            if (expired) notify('로그인이 만료되었습니다. 다시 로그인해 주세요.')
+            return
+          } catch (problem) {
+            if (live) {
+              notify(message(problem))
+              view('offline')
+            }
+            return
+          }
         }
-        if (auth?.type === 'recovery') {
-          setMode('recovery')
-          return
-        }
-        const user = await getUser()
-        if (!live) return
-        if (user) await connect()
-        else setMode('login')
-      } catch {
-        setMode('login')
-        setMsg('인증 링크가 만료되었거나 로그인 설정이 완료되지 않았습니다.')
+        notify(message(e))
+        view('offline')
       }
     }
-    void init()
+    void enter()
     return () => {
       live = false
     }
-  }, [expired, connect])
-  const setPassword = mode === 'invite' || mode === 'recovery'
-  const heading = {
-    loading: '게시판을 여는 중',
-    login: '직원 로그인',
-    invite: '초대 수락',
-    recovery: '새 비밀번호 설정',
-    request: '비밀번호 재설정',
-    denied: '권한 확인 필요',
-    offline: '팀 저장소 연결 실패',
-  }[mode]
+  }, [ready, expired])
+  const setup = mode === 'setup'
+  const active = mode === 'login' || setup
   return (
     <main className="auth">
       <section className="panel">
         <Logo />
-        <h1>{heading}</h1>
+        <div className="login-lead">
+          <span className="login-icon">{setup ? <KeyRound /> : <LockKeyhole />}</span>
+          <h1>{setup ? '공용 비밀번호 설정' : '문의·답변 게시판'}</h1>
+        </div>
         {mode === 'loading' ? (
-          <p>잠시만 기다려 주세요.</p>
+          <p role="status">게시판을 여는 중입니다.</p>
         ) : (
           <>
-            {mode === 'denied' || mode === 'offline' ? (
-              <div className="line">
-                <button
-                  className="btn"
-                  onClick={() => void signOut().catch(() => setMsg('로그아웃에 실패했습니다.'))}
-                >
-                  로그아웃
-                </button>
-                <button className="btn main" onClick={connect}>
-                  다시 연결
-                </button>
-              </div>
-            ) : (
+            {active ? (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault()
-                  const data = new FormData(e.currentTarget)
-                  const email = String(data.get('email') || '').trim(),
-                    password = String(data.get('password') || '')
-                  setBusy(true)
-                  setMsg('')
+                  const fields = new FormData(e.currentTarget)
+                  const password = String(fields.get('password') || '')
+                  working(true)
+                  notify('')
                   try {
-                    if (mode === 'request') {
-                      await requestPasswordRecovery(email)
-                      setMsg('등록된 계정이라면 받은 편지함에서 재설정 링크를 확인해 주세요.')
-                      setMode('login')
-                      return
+                    let activation
+                    if (setup) {
+                      const file = fields.get('activation')
+                      if (!(file instanceof File) || !file.size || file.size > 100)
+                        throw new Problem('최초 설정 파일을 확인해 주세요.')
+                      if (password.trim().length < 12)
+                        throw new Problem('비밀번호를 12자 이상 입력해 주세요.')
+                      if (password !== fields.get('confirm'))
+                        throw new Problem('입력한 두 비밀번호가 일치하지 않습니다.')
+                      activation = (await file.text()).trim()
                     }
-                    if (mode === 'invite') await acceptInvite(token, password)
-                    else if (mode === 'recovery') await updateUser({ password })
-                    else await login(email, password)
-                    await connect()
+                    await access({ op: setup ? 'setup' : 'login', password, activation })
+                    history.replaceState(null, '', location.pathname)
+                    view('login')
+                    const data = await api()
+                    ready(data)
                   } catch (e) {
-                    setMsg(
-                      (e as { status?: number }).status === 429
-                        ? '요청이 많습니다. 15분 후 다시 시도해 주세요.'
-                        : setPassword
-                          ? '인증 링크와 비밀번호를 확인해 주세요.'
-                          : '계정 정보와 직원 인증 설정을 확인해 주세요.',
-                    )
+                    notify(message(e))
                   } finally {
-                    setBusy(false)
+                    working(false)
                   }
                 }}
               >
-                {!setPassword && (
-                  <label>
-                    회사 이메일
-                    <input type="email" name="email" autoComplete="username" required />
-                  </label>
-                )}
-                {mode !== 'request' && (
-                  <label>
-                    {setPassword ? '새 비밀번호 (12자 이상)' : '비밀번호'}
+                {setup ? (
+                  <label className="activation">
+                    <span>
+                      {selected ? '최초 설정 파일 준비 완료' : '관리자용 최초 설정 파일 선택'}
+                    </span>
                     <input
-                      name="password"
-                      type="password"
-                      minLength={setPassword ? 12 : 1}
-                      autoComplete={setPassword ? 'new-password' : 'current-password'}
+                      type="file"
+                      name="activation"
+                      aria-label="최초 설정 파일"
+                      accept=".key,.txt"
                       required
+                      onChange={(e) => select(!!e.target.files?.length)}
+                    />
+                  </label>
+                ) : (
+                  <div className="intro">지원팀의 공용 비밀번호로 로그인해 주세요.</div>
+                )}
+                <label>
+                  {setup ? '새 공용 비밀번호' : '공용 비밀번호'}
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete={setup ? 'new-password' : 'current-password'}
+                    required
+                    minLength={setup ? 12 : 1}
+                    maxLength={128}
+                    placeholder={setup ? '12자 이상 입력해 주세요' : '비밀번호를 입력해 주세요'}
+                  />
+                </label>
+                {setup && (
+                  <label>
+                    공용 비밀번호 확인
+                    <input
+                      type="password"
+                      name="confirm"
+                      autoComplete="new-password"
+                      required
+                      maxLength={128}
+                      placeholder="한 번 더 입력해 주세요"
                     />
                   </label>
                 )}
+                {msg && <div role="alert">{msg}</div>}
                 <button className="btn main" disabled={busy}>
                   <LogIn />
-                  {busy
-                    ? '확인 중…'
-                    : mode === 'request'
-                      ? '재설정 메일 받기'
-                      : setPassword
-                        ? '비밀번호 저장'
-                        : '로그인'}
+                  {busy ? '확인 중…' : setup ? '설정하고 게시판 열기' : '로그인'}
                 </button>
-                {!setPassword && (
-                  <button
-                    type="button"
-                    className="textbtn"
-                    onClick={() => {
-                      setMode(mode === 'request' ? 'login' : 'request')
-                      setMsg('')
-                    }}
-                  >
-                    {mode === 'request' ? '로그인으로 돌아가기' : '비밀번호를 잊으셨나요?'}
-                  </button>
-                )}
               </form>
-            )}
-            {msg && <p role="alert">{msg}</p>}
-            {team && (
-              <a className="return" href="/">
-                기본 답변 게시판으로 돌아가기
-              </a>
+            ) : (
+              <>
+                {mode === 'pending' && (
+                  <p>관리자가 공용 비밀번호를 설정한 뒤 로그인할 수 있습니다.</p>
+                )}
+                {msg && <p role="alert">{msg}</p>}
+                <button className="btn retry" onClick={() => location.reload()}>
+                  다시 확인
+                </button>
+              </>
             )}
             <div className="muted line">
               <ShieldCheck />
-              초대받은 지원팀 직원만 이용할 수 있습니다.
+              {setup
+                ? '처음 한 번만 설정합니다. 다른 곳에서 쓰는 비밀번호는 피하세요.'
+                : '로그인은 30일간 유지됩니다. 공용 PC에서는 사용 후 로그아웃해 주세요.'}
             </div>
           </>
         )}

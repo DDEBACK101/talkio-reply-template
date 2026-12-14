@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.13",
-    "@netlify/identity": "^2.0.1",
     "lucide-react": "^1.91.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"

@@ -169,8 +169,22 @@ export function Transfer({
   const [err, show] = useState('')
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [busy, setBusy] = useState(false)
-  function preview(rows: Draft[]) {
+  const [selected, choose] = useState<boolean[]>([])
+  const [fromLocal, sourceLocal] = useState(false)
+  const local = useRef<string | null>(null)
+  const available = useState(() => {
+    if (!team) return false
+    try {
+      local.current = localStorage.getItem('talkio:personal-board:v1')
+    } catch {
+      return false
+    }
+    return !!local.current
+  })[0]
+  function preview(rows: Draft[], personal = false) {
     if (!rows.length) throw Error('가져올 항목이 없습니다.')
+    sourceLocal(personal)
+    choose(rows.map(() => !personal))
     setDrafts(rows)
     show('')
   }
@@ -181,17 +195,31 @@ export function Transfer({
           <>
             <p className="notice">
               <ShieldCheck />
-              개인정보가 없는지 확인해 주세요. 기존 글은 유지하고 똑같은 글은 건너뜁니다.
+              {fromLocal
+                ? '팀에 공유할 글만 선택해 주세요. 선택한 글은 새 문의로 등록되며 이 기기의 원본은 유지됩니다.'
+                : '개인정보가 없는지 확인해 주세요. 기존 글은 유지하고 똑같은 글은 건너뜁니다.'}
             </p>
-            <h3>가져올 문의 {drafts.length}건</h3>
+            <h3>
+              가져올 문의 {selected.filter(Boolean).length}건 / {drafts.length}건
+            </h3>
             <div className="review">
               {drafts.map((d, i) => (
-                <details key={i}>
-                  <summary>{d.title}</summary>
-                  <p>
-                    {[d.question, d.subject, d.mail, d.sms, d.tags].filter(Boolean).join('\n\n')}
-                  </p>
-                </details>
+                <div key={i}>
+                  <label className="local-import">
+                    <input
+                      type="checkbox"
+                      checked={selected[i]}
+                      onChange={() => choose(selected.map((v, n) => (n === i ? !v : v)))}
+                    />
+                    {d.title}
+                  </label>
+                  <details>
+                    <summary>문의와 답변 확인</summary>
+                    <p>
+                      {[d.question, d.subject, d.mail, d.sms, d.tags].filter(Boolean).join('\n\n')}
+                    </p>
+                  </details>
+                </div>
               ))}
             </div>
           </>
@@ -237,6 +265,32 @@ export function Transfer({
                 }
               }}
             />
+            {available && (
+              <button
+                className="transfer"
+                onClick={() => {
+                  try {
+                    const before = JSON.parse(local.current || '{}')
+                    const prior = (before.rows as Entry[]).filter(
+                      (r) => !r.id.startsWith('faq-') || r.rev > 1,
+                    )
+                    const known = new Set(data.rows.map((r) => JSON.stringify(validate(r))))
+                    const rows = prior.map(validate).filter((r) => !known.has(JSON.stringify(r)))
+                    if (!rows.length) throw new Error('새로 가져올 개인 문의가 없습니다.')
+                    preview(rows, true)
+                  } catch (e) {
+                    show(e instanceof Error ? e.message : '이전 게시판을 읽지 못했습니다.')
+                  }
+                }}
+              >
+                <FileText />
+                <span>
+                  이 기기의 이전 문의 가져오기
+                  <small>개인 게시판에서 추가하거나 수정한 글 직접 선택</small>
+                </span>
+                <ChevronRight />
+              </button>
+            )}
             <button className="transfer" onClick={() => ref.current?.click()}>
               <FolderInput />
               <span>
@@ -281,11 +335,11 @@ export function Transfer({
           </button>
           <button
             className="btn main"
-            disabled={busy}
+            disabled={busy || !selected.some(Boolean)}
             onClick={async () => {
               setBusy(true)
               try {
-                await save({ kind: 'import', drafts })
+                await save({ kind: 'import', drafts: drafts.filter((_, i) => selected[i]) })
               } catch (e) {
                 show(message(e))
                 setBusy(false)

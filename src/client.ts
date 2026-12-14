@@ -1,40 +1,8 @@
-import { initialBoard } from './publicReplies'
-import { logout } from '@netlify/identity'
 import { change, empty, snapshot, Problem, type Action, type Snapshot, type State } from './model'
 export const demo = import.meta.env.MODE === 'standalone'
-// Only a team URL or an Identity callback can enter the authenticated workspace.
-export const team =
-  !demo &&
-  (new URLSearchParams(location.search).has('team') ||
-    /(?:#|&)(?:invite_token|recovery_token|access_token|confirmation_token|email_change_token)=/.test(
-      location.hash,
-    ))
-const personalKey = 'talkio:personal-board:v1'
-
+export const team = !demo
 let memory: State | undefined
-export const previewLabel = '로컬 미리보기'
-export function localState() {
-  if (!demo) {
-    let raw
-    try {
-      raw = localStorage.getItem(personalKey)
-    } catch {
-      if (memory) return memory
-    }
-    if (raw) {
-      try {
-        const saved: State = JSON.parse(raw)
-        if (!Array.isArray(saved.rows) || !saved.prefs?.local || !Number.isInteger(saved.seq))
-          throw Error()
-        return saved
-      } catch {
-        throw new Problem('이 브라우저에 저장된 게시판을 읽지 못했습니다.')
-      }
-    }
-    const defaults = initialBoard()
-    defaults.prefs.local = { stars: [0, 2, 6].map((i) => defaults.rows[i].id), history: [] }
-    return defaults
-  }
+function localState() {
   if (memory) return memory
   const state = empty()
   const data = JSON.parse(document.getElementById('seed')?.textContent || '{"rows":[]}')
@@ -52,20 +20,23 @@ export async function api(action?: Action): Promise<Snapshot> {
   if (!team) {
     const state = structuredClone(localState())
     const added = action ? change(state, 'local', true, action) : undefined
-    if (!demo && action) {
-      try {
-        localStorage.setItem(personalKey, JSON.stringify(state))
-      } catch {
-        throw new Problem('브라우저 저장 공간을 확인해 주세요. 이 기기에 저장하지 못했습니다.')
-      }
-    }
     memory = state
-    return snapshot(state, 'local', true, demo ? previewLabel : '이 브라우저의 개인 게시판', added)
+    return snapshot(state, 'local', true, '로컬 미리보기', added)
   }
-  const res = await fetch('/.netlify/functions/board', {
+  return request('board', action)
+}
+export function access(action?: {
+  op: 'logout' | 'login' | 'setup'
+  password?: string
+  activation?: string
+}): Promise<{ configured?: boolean; canSetup?: boolean }> {
+  return request('session', action)
+}
+async function request(name: string, action?: unknown) {
+  const res = await fetch('/.netlify/functions/' + name, {
     cache: 'no-store',
     credentials: 'same-origin',
-    signal: AbortSignal.timeout(18000),
+    signal: AbortSignal.timeout(20000),
     ...(action
       ? {
           method: 'POST',
@@ -74,6 +45,7 @@ export async function api(action?: Action): Promise<Snapshot> {
         }
       : {}),
   })
+  if (res.status === 429) throw new Problem('요청이 많습니다. 1분 뒤 다시 시도해 주세요.', 429)
   if (!res.headers.get('content-type')?.includes('application/json'))
     throw new Problem('서버 설정을 확인해 주세요. Netlify Functions가 필요합니다.', 503)
   const body = await res.json()
@@ -115,6 +87,11 @@ export function message(e: unknown) {
 }
 
 export async function signOut() {
-  await logout()
+  await access({ op: 'logout' })
+  try {
+    localStorage.setItem('talkio:logout', Date.now().toString())
+  } catch {
+    /* browser restricted */
+  }
   location.replace(location.pathname)
 }

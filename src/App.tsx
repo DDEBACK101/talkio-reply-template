@@ -170,10 +170,20 @@ function Board({
     function refresh() {
       if (!document.hidden && !inFlight.current) void sync().catch(() => {})
     }
+    function logoutOtherTab(e: StorageEvent) {
+      if (e.key === 'talkio:logout') location.replace(location.pathname)
+    }
+    function checkPage(e: PageTransitionEvent) {
+      if (e.persisted) refresh()
+    }
+    window.addEventListener('storage', logoutOtherTab)
+    window.addEventListener('pageshow', checkPage)
     const tick = setInterval(refresh, 90000)
     window.addEventListener('focus', refresh)
     return () => {
       clearInterval(tick)
+      window.removeEventListener('storage', logoutOtherTab)
+      window.removeEventListener('pageshow', checkPage)
       window.removeEventListener('focus', refresh)
     }
   }, [sync])
@@ -275,11 +285,6 @@ function Board({
               {dark ? <Sun /> : <Moon />}
             </button>
             <span className="divider" />
-            {!team && !demo && (
-              <a className="staff" href="?team">
-                직원 로그인
-              </a>
-            )}
             <button className="user" aria-label="내 계정" onClick={() => setProfile(true)}>
               <span className="avatar">AI</span>
               <span>{team || demo ? 'AI사업팀' : '이 기기'}</span>
@@ -304,9 +309,9 @@ function Board({
             </button>
           </div>
         </div>
-        {!team && !demo && (
+        {team && (
           <p className="local-info">
-            등록·수정한 내용은 이 브라우저에만 저장됩니다. 팀 공유는 직원 로그인 후 이용해 주세요.
+            팀 공유 · 등록, 수정, 삭제한 내용은 다른 직원이 새로고침하면 반영됩니다.
           </p>
         )}
         {offline && (
@@ -661,21 +666,12 @@ function Board({
             <p>
               {demo
                 ? '예시 데이터로 기능을 확인하는 화면입니다. 실제 팀 저장소에 연결되지 않으며 새로고침 시 변경 사항이 사라집니다.'
-                : !team
-                  ? '기본 답변은 누구나 열람할 수 있습니다. 등록·수정 및 삭제는 현재 브라우저에만 적용되며, 직원용 팀 게시판과는 분리됩니다. 공용 PC에서는 개인 정보를 입력하지 마세요.'
-                  : data.admin
-                    ? '관리자 · 문의 등록, 수정, 삭제, 일괄 가져오기 및 내보내기'
-                    : '팀원 · 문의 등록 및 수정'}
+                : '로그인한 직원은 문의를 등록·수정·삭제하고 백업할 수 있습니다. 변경 사항은 팀 전체에 적용됩니다.'}
             </p>
             <p className="muted">
-              즐겨찾기와 최근 사용은 개인별로 관리합니다. 목록에서 복사를 누르면 기본 답변의 본문만
-              복사합니다. 유형을 선택하면 해당 유형을 우선합니다.
+              즐겨찾기와 최근 사용은 각 로그인 세션에 저장됩니다. 목록에서 복사를 누르면 기본 답변의
+              본문만 복사합니다. 유형을 선택하면 해당 유형을 우선합니다.
             </p>
-            {!team && !demo && (
-              <a className="staff" href="?team">
-                직원 로그인
-              </a>
-            )}
             {team && (
               <button
                 className="btn"

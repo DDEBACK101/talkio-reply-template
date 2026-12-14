@@ -16,8 +16,8 @@ const sample = {
   sms: 'a\nb',
   mail: 'Hello',
 }
-const staff = { id: 'a', confirmedAt: '2026-01-01', roles: ['support'] }
-const admin = { ...staff, id: 'b', roles: ['support-admin'] }
+const staff = { id: 'a' }
+const admin = { id: 'b' }
 const origin = 'https://example.test'
 function request(user, storage, action, ref = origin) {
   const options = action
@@ -36,8 +36,7 @@ function request(user, storage, action, ref = origin) {
 test('reject unauthenticated or unauthorized access before reading data', async () => {
   for (const [user, status] of [
     [null, 401],
-    [{ ...staff, roles: [] }, 403],
-    [{ ...staff, confirmedAt: null }, 403],
+    [{}, 401],
   ]) {
     const res = await request(user, null)
     assert.equal(res.status, status)
@@ -88,7 +87,7 @@ test('shared contents and personal stars/history do not cross accounts', () => {
   change(s, 'b', true, { kind: 'delete', id, rev })
   assert.deepEqual(s.prefs.a, { stars: [], history: [] })
 })
-test('concurrent revision conflict, scoped permissions and retry on changed ETags', async () => {
+test('concurrent revision conflict, shared permissions and retry on changed ETags', async () => {
   let saved = null,
     attempts = 0
   const store = {
@@ -105,8 +104,8 @@ test('concurrent revision conflict, scoped permissions and retry on changed ETag
   assert.equal(create.status, 200)
   assert.equal(attempts, 2)
   const { id, rev } = (await create.json()).rows[0]
-  assert.equal((await request(staff, store, { kind: 'import', drafts: [sample] })).status, 403)
-  assert.equal((await request(staff, store, { kind: 'delete', id, rev })).status, 403)
+  assert.equal((await request(staff, store, { kind: 'import', drafts: [sample] })).status, 200)
+  assert.equal((await request(staff, store, { kind: 'delete', id, rev: rev - 1 })).status, 409)
   assert.equal(
     (await request(staff, store, { kind: 'edit', id, rev, draft: { ...sample, title: '2' } }))
       .status,

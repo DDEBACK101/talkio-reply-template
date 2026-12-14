@@ -1059,3 +1059,76 @@ input[type='checkbox'] {
     margin-top: 12px;
   }
 }
+.auth {
+  background: radial-gradient(ellipse at 51% 12%, var(--soft), transparent 56%), var(--page);
+}
+.auth .panel {
+  box-shadow: 0 14px 52px #1638470e;
+  border-radius: 18px;
+}
+.auth .logo {
+  justify-content: center;
+}
+.login-lead {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  margin: 34px 0 22px;
+}
+.login-icon {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.login-icon svg {
+  height: 22px;
+  width: 22px;
+}
+.login-lead h1 {
+  margin: 0;
+  font-size: 1.42rem;
+}
+.auth .intro {
+  text-align: center;
+  font-size: 0.93rem;
+  color: var(--muted);
+  margin: -12px 0 9px;
+}
+.auth .btn.main {
+  height: 46px;
+  margin-top: 5px;
+}
+.auth .retry {
+  margin-top: 18px;
+}
+.auth .activation {
+  font-size: 0.83rem;
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+.auth .activation input {
+  font-size: 0.79rem;
+  max-width: 100%;
+  font-weight: 400;
+}
+.auth [role='alert'] {
+  font-size: 0.9rem;
+}
+.auth .panel .muted {
+  align-items: flex-start;
+  line-height: 1.65;
+}
+.auth .panel .muted svg {
+  margin-top: 2px;
+}
+.local-import {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 12px;
+  cursor: pointer;
+}
